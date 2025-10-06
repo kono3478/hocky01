@@ -1,0 +1,623 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AIホッケー</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;700&display=swap');
+
+        body {
+            background-color: #1a1a2e;
+            color: #e0e0e0;
+            font-family: 'Inter', sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            flex-direction: column;
+            height: 100vh;
+            margin: 0;
+            overflow: hidden;
+        }
+
+        #game-container {
+            position: relative;
+            background-color: #0d0d1b;
+            border-radius: 12px;
+            box-shadow: 0 0 20px rgba(0, 0, 0, 0.5);
+            width: 90vw;
+            height: 80vh;
+            max-width: 1200px;
+            max-height: 800px;
+            display: none; /* Initially hidden */
+            justify-content: center;
+            align-items: center;
+            overflow: hidden;
+        }
+        
+        #title-screen {
+            position: relative;
+            background: rgba(0, 0, 0, 0.8);
+            backdrop-filter: blur(5px);
+            padding: 30px 50px;
+            border-radius: 15px;
+            text-align: center;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            border: 2px solid #4a90e2;
+            box-shadow: 0 0 30px rgba(74, 144, 226, 0.5);
+            animation: fadeIn 0.5s ease-in-out forwards;
+        }
+        
+        #title-screen h1 {
+            font-size: 3em;
+            color: #4a90e2;
+            text-shadow: 0 0 10px #4a90e2;
+            margin-bottom: 20px;
+        }
+
+        .mode-button {
+            background: linear-gradient(45deg, #4a90e2, #7aaee0);
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            font-size: 1.2em;
+            border-radius: 50px;
+            cursor: pointer;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
+            transition: transform 0.2s, box-shadow 0.2s;
+            margin: 10px;
+        }
+
+        .mode-button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.3);
+        }
+
+        canvas {
+            background-color: #121226;
+            border-radius: 10px;
+            border: 2px solid #2a2a47;
+            box-shadow: inset 0 0 15px rgba(0, 0, 0, 0.5);
+            display: block;
+        }
+
+        .score-board {
+            position: absolute;
+            top: 20px;
+            font-size: 3em;
+            font-weight: bold;
+            color: #4a90e2;
+            text-shadow: 0 0 10px rgba(74, 144, 226, 0.5);
+            display: flex;
+            justify-content: center;
+            width: 100%;
+        }
+
+        .score {
+            margin: 0 30px;
+        }
+
+        .game-message {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0, 0, 0, 0.8);
+            backdrop-filter: blur(5px);
+            padding: 30px 50px;
+            border-radius: 15px;
+            text-align: center;
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            border: 2px solid #4a90e2;
+            box-shadow: 0 0 30px rgba(74, 144, 226, 0.5);
+            animation: fadeIn 0.5s ease-in-out forwards;
+        }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+
+        .game-message h2 {
+            font-size: 2.5em;
+            margin: 0 0 10px;
+            color: #4a90e2;
+            text-shadow: 0 0 10px #4a90e2;
+        }
+
+        .game-message p {
+            font-size: 1.2em;
+            margin: 0 0 20px;
+        }
+
+        .game-message button {
+            background: linear-gradient(45deg, #4a90e2, #7aaee0);
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            font-size: 1em;
+            border-radius: 50px;
+            cursor: pointer;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+
+        .game-message button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.3);
+        }
+    </style>
+</head>
+<body>
+    <div id="game-container">
+        <div class="score-board">
+            <span id="playerScore" class="score">0</span>
+            <span style="color: #e0e0e0;">-</span>
+            <span id="opponentScore" class="score">0</span>
+        </div>
+        <canvas id="gameCanvas"></canvas>
+        <div id="messageContainer" class="game-message">
+            <h2 id="messageTitle"></h2>
+            <p id="messageText"></p>
+            <button id="restartButton">リスタート</button>
+        </div>
+    </div>
+    
+    <div id="title-screen">
+        <h1>AIホッケー</h1>
+        <button id="playAIButton" class="mode-button">AI対戦</button>
+        <button id="play2PButton" class="mode-button">2プレイヤー対戦</button>
+        <button id="playMultiPackButton" class="mode-button">AI対戦 (マルチパック)</button>
+        <button id="play2PMultiPackButton" class="mode-button">2プレイヤー対戦 (マルチパック)</button>
+    </div>
+    
+    <script>
+        // Get canvas and context
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const gameContainer = document.getElementById('game-container');
+        const titleScreen = document.getElementById('title-screen');
+        const messageContainer = document.getElementById('messageContainer');
+        const messageTitle = document.getElementById('messageTitle');
+        const messageText = document.getElementById('messageText');
+        const restartButton = document.getElementById('restartButton');
+        const playAIButton = document.getElementById('playAIButton');
+        const play2PButton = document.getElementById('play2PButton');
+        const playMultiPackButton = document.getElementById('playMultiPackButton');
+        const play2PMultiPackButton = document.getElementById('play2PMultiPackButton');
+        const opponentScoreDisplay = document.getElementById('opponentScore');
+
+        // Game objects
+        let playerPaddle, opponentPaddle, pucks = [];
+        let obstacles = [];
+
+        // Scores and game state
+        let playerScore = 0;
+        let opponentScore = 0;
+        let gameActive = false;
+        let maxScore = 5; // Default max score
+        let isTwoPlayerMode = false;
+        let isMultiPackMode = false;
+        let lastObstacleSpawn = 0;
+        const OBSTACLE_SPAWN_INTERVAL = 5000; // 5 seconds
+        const NUM_PUCKS = 3;
+
+        // Player paddle properties
+        const PADDLE_WIDTH = 15;
+        const PADDLE_HEIGHT = 100;
+        const PADDLE_COLOR_PLAYER = '#ff007f';
+        const PADDLE_COLOR_AI = '#ff4c9b';
+        const PADDLE_COLOR_PLAYER2 = '#4a90e2';
+
+        // AI properties
+        const AI_SPEED = 3;
+
+        // Puck properties
+        const PUCK_RADIUS = 10;
+        const PUCK_COLOR = '#e0e0e0';
+        const PUCK_SPEED = 5;
+
+        // Obstacle properties
+        const OBSTACLE_SIZE = 50;
+        const OBSTACLE_COLOR = '#8b0000';
+        const OBSTACLE_SPEED = 2;
+
+        // Second player controls
+        let twoPlayerKeys = {
+            'ArrowUp': false,
+            'ArrowDown': false
+        };
+        const PLAYER2_SPEED = 5;
+
+        // Sound variables
+        let audioContext;
+
+        function playBeep(frequency, duration = 0.1, gain = 0.5) {
+            if (!audioContext) return;
+            const oscillator = audioContext.createOscillator();
+            const gainNode = audioContext.createGain();
+
+            oscillator.type = 'sine';
+            oscillator.frequency.value = frequency;
+
+            oscillator.connect(gainNode);
+            gainNode.connect(audioContext.destination);
+
+            gainNode.gain.setValueAtTime(gain, audioContext.currentTime);
+            gainNode.gain.exponentialRampToValueAtTime(0.0001, audioContext.currentTime + duration);
+
+            oscillator.start(audioContext.currentTime);
+            oscillator.stop(audioContext.currentTime + duration);
+        }
+
+        // Resize canvas to fit the container
+        function setCanvasSize() {
+            canvas.width = canvas.parentElement.clientWidth;
+            canvas.height = canvas.parentElement.clientHeight;
+        }
+
+        // Paddle class
+        class Paddle {
+            constructor(x, y, width, height, color) {
+                this.x = x;
+                this.y = y;
+                this.width = width;
+                this.height = height;
+                this.color = color;
+            }
+
+            draw() {
+                ctx.fillStyle = this.color;
+                ctx.fillRect(this.x, this.y, this.width, this.height);
+            }
+        }
+
+        // Obstacle class
+        class Obstacle {
+            constructor() {
+                this.width = OBSTACLE_SIZE;
+                this.height = OBSTACLE_SIZE;
+                const centralXStart = canvas.width / 4;
+                const centralXEnd = canvas.width * 3 / 4 - this.width;
+                this.x = Math.random() * (centralXEnd - centralXStart) + centralXStart;
+                this.y = Math.random() > 0.5 ? 0 : canvas.height - this.height;
+                this.dy = this.y === 0 ? OBSTACLE_SPEED : -OBSTACLE_SPEED;
+                this.color = OBSTACLE_COLOR;
+            }
+
+            draw() {
+                ctx.fillStyle = this.color;
+                ctx.fillRect(this.x, this.y, this.width, this.height);
+            }
+
+            update() {
+                this.y += this.dy;
+            }
+        }
+
+        // Puck class
+        class Puck {
+            constructor() {
+                this.x = canvas.width / 2;
+                this.y = canvas.height / 2;
+                this.radius = PUCK_RADIUS;
+                this.color = PUCK_COLOR;
+                this.dx = PUCK_SPEED * (Math.random() > 0.5 ? 1 : -1);
+                this.dy = PUCK_SPEED * (Math.random() > 0.5 ? 1 : -1);
+            }
+
+            draw() {
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+                ctx.fillStyle = this.color;
+                ctx.fill();
+                ctx.closePath();
+            }
+
+            update() {
+                this.x += this.dx;
+                this.y += this.dy;
+
+                // Wall collision
+                if (this.y - this.radius <= 0 || this.y + this.radius >= canvas.height) {
+                    this.dy *= -1;
+                    playBeep(440); // Sound for wall collision
+                }
+            }
+
+            reset() {
+                this.x = canvas.width / 2;
+                this.y = canvas.height / 2;
+                this.dx = PUCK_SPEED * (Math.random() > 0.5 ? 1 : -1);
+                this.dy = PUCK_SPEED * (Math.random() > 0.5 ? 1 : -1);
+            }
+        }
+
+        // Initialize game
+        function initGame() {
+            setCanvasSize();
+            playerPaddle = new Paddle(20, canvas.height / 2 - PADDLE_HEIGHT / 2, PADDLE_WIDTH, PADDLE_HEIGHT, PADDLE_COLOR_PLAYER);
+            opponentPaddle = new Paddle(canvas.width - 20 - PADDLE_WIDTH, canvas.height / 2 - PADDLE_HEIGHT / 2, PADDLE_WIDTH, PADDLE_HEIGHT, isTwoPlayerMode ? PADDLE_COLOR_PLAYER2 : PADDLE_COLOR_AI);
+            
+            pucks = [];
+            if (isMultiPackMode) {
+                for (let i = 0; i < NUM_PUCKS; i++) {
+                    pucks.push(new Puck());
+                }
+            } else {
+                pucks.push(new Puck());
+            }
+
+            // Set max score based on mode
+            maxScore = isMultiPackMode ? 30 : 5;
+
+            obstacles = [];
+            playerScore = 0;
+            opponentScore = 0;
+            updateScore();
+            hideGameMessage();
+            gameActive = true;
+            lastObstacleSpawn = performance.now();
+            gameLoop();
+        }
+
+        // AI movement logic
+        function moveAI() {
+            // Predict puck movement and adjust paddle position based on the closest puck
+            let closestPuck = pucks[0];
+            pucks.forEach(puck => {
+                if (Math.abs(puck.y - opponentPaddle.y) < Math.abs(closestPuck.y - opponentPaddle.y)) {
+                    closestPuck = puck;
+                }
+            });
+
+            const aiCenterY = opponentPaddle.y + opponentPaddle.height / 2;
+            if (aiCenterY < closestPuck.y - 10) {
+                opponentPaddle.y += Math.min(AI_SPEED, closestPuck.y - aiCenterY);
+            } else if (aiCenterY > closestPuck.y + 10) {
+                opponentPaddle.y -= Math.min(AI_SPEED, aiCenterY - closestPuck.y);
+            }
+
+            // Keep AI paddle within bounds
+            if (opponentPaddle.y < 0) {
+                opponentPaddle.y = 0;
+            } else if (opponentPaddle.y + opponentPaddle.height > canvas.height) {
+                opponentPaddle.y = canvas.height - opponentPaddle.height;
+            }
+        }
+
+        // Second player movement logic
+        function movePlayer2() {
+            if (twoPlayerKeys['ArrowUp']) {
+                opponentPaddle.y -= PLAYER2_SPEED;
+            }
+            if (twoPlayerKeys['ArrowDown']) {
+                opponentPaddle.y += PLAYER2_SPEED;
+            }
+            
+            // Keep player 2 paddle within bounds
+            if (opponentPaddle.y < 0) {
+                opponentPaddle.y = 0;
+            } else if (opponentPaddle.y + opponentPaddle.height > canvas.height) {
+                opponentPaddle.y = canvas.height - opponentPaddle.height;
+            }
+        }
+
+        // Collision detection and physics
+        function checkCollisions() {
+            pucks.forEach(puck => {
+                // Player paddle collision
+                if (puck.x - puck.radius <= playerPaddle.x + playerPaddle.width &&
+                    puck.y >= playerPaddle.y &&
+                    puck.y <= playerPaddle.y + playerPaddle.height) {
+                    puck.dx *= -1;
+                    puck.dy = (puck.y - (playerPaddle.y + playerPaddle.height / 2)) * 0.2;
+                    puck.dx *= 1.1;
+                    puck.dy *= 1.1;
+                    playBeep(880); // Sound for player paddle hit
+                }
+
+                // Opponent paddle collision
+                if (puck.x + puck.radius >= opponentPaddle.x &&
+                    puck.y >= opponentPaddle.y &&
+                    puck.y <= opponentPaddle.y + opponentPaddle.height) {
+                    puck.dx *= -1;
+                    puck.dy = (puck.y - (opponentPaddle.y + opponentPaddle.height / 2)) * 0.2;
+                    puck.dx *= 1.1;
+                    puck.dy *= 1.1;
+                    playBeep(880); // Sound for opponent paddle hit
+                }
+
+                // Obstacle collision
+                obstacles.forEach((obstacle, index) => {
+                    if (puck.x + puck.radius > obstacle.x && puck.x - puck.radius < obstacle.x + obstacle.width &&
+                        puck.y + puck.radius > obstacle.y && puck.y - puck.radius < obstacle.y + obstacle.height) {
+                        
+                        // Simple bounce
+                        puck.dx *= -1;
+                        puck.dy *= -1;
+                        playBeep(660); // Sound for obstacle collision
+                    }
+                });
+            });
+            // Obstacles that have left the screen are removed
+            obstacles = obstacles.filter(obstacle => obstacle.y + obstacle.height > 0 && obstacle.y < canvas.height);
+        }
+
+        // Check for goals
+        function checkGoals() {
+            pucks.forEach(puck => {
+                if (puck.x < 0) {
+                    opponentScore++;
+                    updateScore();
+                    puck.reset();
+                    playBeep(220, 0.5, 0.8); // Sound for goal scored by opponent
+                } else if (puck.x > canvas.width) {
+                    playerScore++;
+                    updateScore();
+                    puck.reset();
+                    playBeep(220, 0.5, 0.8); // Sound for goal scored by player
+                }
+            });
+
+            // Check for win/loss after all pucks are checked
+            if (playerScore >= maxScore) {
+                gameActive = false;
+                showGameMessage('勝利！', 'あなたはゲームに勝利しました！');
+                playBeep(1000, 1, 0.8);
+            } else if (opponentScore >= maxScore) {
+                gameActive = false;
+                const opponentText = isTwoPlayerMode ? 'プレイヤー2' : 'AI';
+                showGameMessage('ゲームオーバー', `${opponentText}が勝利しました！`);
+                playBeep(100, 1, 0.8);
+            }
+        }
+        
+        // Spawn obstacles
+        function spawnObstacle() {
+            obstacles.push(new Obstacle());
+        }
+
+        // Update score display
+        function updateScore() {
+            document.getElementById('playerScore').textContent = playerScore;
+            opponentScoreDisplay.textContent = opponentScore;
+        }
+
+        // Main game loop
+        function gameLoop(timestamp) {
+            if (!gameActive) {
+                return;
+            }
+            // Clear canvas
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // Draw game elements
+            playerPaddle.draw();
+            opponentPaddle.draw();
+            
+            pucks.forEach(puck => {
+                puck.draw();
+            });
+            
+            // Spawn new obstacle
+            if (timestamp - lastObstacleSpawn > OBSTACLE_SPAWN_INTERVAL) {
+                spawnObstacle();
+                lastObstacleSpawn = timestamp;
+            }
+
+            // Update and draw obstacles
+            obstacles.forEach(obstacle => {
+                obstacle.update();
+                obstacle.draw();
+            });
+
+            // Update game logic based on mode
+            pucks.forEach(puck => {
+                puck.update();
+            });
+
+            if (isTwoPlayerMode) {
+                movePlayer2();
+            } else {
+                moveAI();
+            }
+            checkCollisions();
+            checkGoals();
+            
+            // Loop the game
+            requestAnimationFrame(gameLoop);
+        }
+
+        // Mouse movement for player paddle
+        canvas.addEventListener('mousemove', (e) => {
+            const rect = canvas.getBoundingClientRect();
+            let newY = e.clientY - rect.top - playerPaddle.height / 2;
+            if (newY < 0) newY = 0;
+            if (newY + playerPaddle.height > canvas.height) newY = canvas.height - playerPaddle.height;
+            playerPaddle.y = newY;
+        });
+        
+        // Second player keyboard controls
+        window.addEventListener('keydown', (e) => {
+            if (isTwoPlayerMode) {
+                if (e.key === 'ArrowUp') twoPlayerKeys['ArrowUp'] = true;
+                if (e.key === 'ArrowDown') twoPlayerKeys['ArrowDown'] = true;
+            }
+        });
+        window.addEventListener('keyup', (e) => {
+            if (isTwoPlayerMode) {
+                if (e.key === 'ArrowUp') twoPlayerKeys['ArrowUp'] = false;
+                if (e.key === 'ArrowDown') twoPlayerKeys['ArrowDown'] = false;
+            }
+        });
+
+        // Show game over/win message
+        function showGameMessage(title, message) {
+            messageTitle.textContent = title;
+            messageText.textContent = message;
+            messageContainer.style.display = 'flex';
+        }
+
+        // Hide game message
+        function hideGameMessage() {
+            messageContainer.style.display = 'none';
+        }
+        
+        // Show title screen and hide game
+        function showTitleScreen() {
+            gameContainer.style.display = 'none';
+            titleScreen.style.display = 'flex';
+        }
+
+        // Hide title screen and show game
+        function startGame() {
+            titleScreen.style.display = 'none';
+            gameContainer.style.display = 'flex';
+            if (!audioContext) {
+                audioContext = new (window.AudioContext || window.webkitAudioContext)();
+            }
+        }
+
+        // Event listeners for mode buttons
+        playAIButton.addEventListener('click', () => {
+            isTwoPlayerMode = false;
+            isMultiPackMode = false;
+            startGame();
+            initGame();
+        });
+
+        play2PButton.addEventListener('click', () => {
+            isTwoPlayerMode = true;
+            isMultiPackMode = false;
+            startGame();
+            initGame();
+        });
+
+        playMultiPackButton.addEventListener('click', () => {
+            isMultiPackMode = true;
+            isTwoPlayerMode = false; // Ensure it's not also two player mode
+            startGame();
+            initGame();
+        });
+
+        play2PMultiPackButton.addEventListener('click', () => {
+            isMultiPackMode = true;
+            isTwoPlayerMode = true; // Set both flags for this mode
+            startGame();
+            initGame();
+        });
+
+        // Restart button takes back to title screen
+        restartButton.addEventListener('click', () => {
+            showTitleScreen();
+        });
+
+        window.onload = setCanvasSize;
+    </script>
+</body>
+</html>
